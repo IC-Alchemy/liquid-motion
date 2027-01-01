@@ -2,6 +2,7 @@
  * Every kind of shot. A shot is:
  *   name, about, group   words for the editor
  *   beats, suggest       how long it can be, and how long its own words need
+ *   best(props, c)       the beat that makes the best still, when the middle of the shot does not
  *   fields               what can be changed: text, lines, number, color, icon, image, toggle, choice or list
  *   uses, icons          what the shader has to be able to draw
  *   hit                  true when it opens on a landing, so the shot before it gathers and holds its breath

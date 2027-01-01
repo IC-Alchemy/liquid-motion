@@ -45,7 +45,7 @@ export const TEMPLATES = [
     },
   },
   {
-    id: 'feature', name: 'New feature', about: 'Bright and quick, for an update or a release', still: 9.6,
+    id: 'feature', name: 'New feature', about: 'Bright and quick, for an update or a release', still: 15.75,
     film: {
       title: 'New feature', bpm: 120, mood: 'bright', font: 'Bricolage Grotesque', formats: ['wide', 'square', 'vertical'],
       colors: { background: '#D9CCFF', accents: ['#6A4DFF', '#FF6B8B', '#FF9F43', '#1FA8A0', '#3D7BFF'] },
@@ -59,7 +59,7 @@ export const TEMPLATES = [
     },
   },
   {
-    id: 'numbers', name: 'Year in numbers', about: 'Results people will remember, slow and warm', still: 6.2,
+    id: 'numbers', name: 'Year in numbers', about: 'Results people will remember, slow and warm', still: 10.3,
     film: {
       title: 'Year in numbers', bpm: 92, mood: 'dream', font: 'Fraunces', formats: ['wide', 'feed', 'vertical'],
       colors: { background: '#08120E', accents: ['#7BE495', '#D6F36B', '#3FB8AF', '#FFB86B', '#A0B4FF'] },

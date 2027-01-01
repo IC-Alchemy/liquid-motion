@@ -1,11 +1,16 @@
 // What the command line knows about a film: its score, its formats and a fingerprint of everything that shapes its frames.
 import fs from 'node:fs'
+import module from 'node:module'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { FORMATS } from '../src/kit/formats.mjs'
 
 export const FRAMEWORK = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
+
+// A score may import liquid-motion wherever its folder is. In the page an import map does the same.
+const { exports } = JSON.parse(fs.readFileSync(path.join(FRAMEWORK, 'package.json'), 'utf8'))
+module.registerHooks?.({ resolve: (name, context, next) => (/^liquid-motion(\/|$)/.test(name) && exports['.' + name.slice(13)] ? { url: pathToFileURL(path.join(FRAMEWORK, exports['.' + name.slice(13)])).href, shortCircuit: true } : next(name, context)) })
 export { FORMATS }
 
 export class UserError extends Error {}

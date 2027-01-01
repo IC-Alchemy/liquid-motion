@@ -127,5 +127,7 @@ export function timeline(film) {
   }
   return { fps: FPS, duration, beat, bpm: film.bpm, mood: film.mood, shots, cues: cues.sort((a, b) => a.at - b.at) }
 }
+/** The moment that shows best what a shot is, in seconds from the start of the film. s comes from timeline(). */
+export const bestMoment = s => s.start + Math.max(0, Math.min(s.kind.best ? s.kind.best(s.props, s) * s.beat : s.dur * 0.62, s.gatherAt - 0.15))
 export const filmSeconds = film => (film.shots.reduce((n, s) => n + s.beats, 0) * 60) / film.bpm
 export const MAX_SECONDS = LIMITS.seconds

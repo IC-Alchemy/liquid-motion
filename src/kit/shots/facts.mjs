@@ -12,6 +12,7 @@ export default {
     { key: 'items', kind: 'list', label: 'Facts', one: 'fact', least: 1, most: 8, of: [{ key: 'icon', kind: 'icon', label: 'Icon', default: 'Check' }, { key: 'big', kind: 'lines', label: 'Claim', max: 50, default: 'It just works.' }, { key: 'small', kind: 'text', label: 'Small line', max: 70, default: '' }, { key: 'color', kind: 'color', label: 'Colour', default: '' }], default: [{ icon: 'Key', big: 'Your own key.', small: 'OpenRouter, OpenAI or both' }, { icon: 'Phone', big: 'Your own phone.', small: 'No server in between' }, { icon: 'Check', big: 'No subscription.', small: 'Free to start' }] },
   ],
   lead: (p, accents) => (p.items[0].color ? hex(p.items[0].color) : accents[0]),
+  best: (p, c) => (Math.floor((p.items.length - 1) / 2) + 0.8) * pace(p, c),
   cues: (p, c) => [...on(p, c).flatMap((at, i) => [{ at, do: 'hit', gain: 0.55 }, { at, do: 'chord', length: Math.min(pace(p, c), 4), step: i }]), { at: 0, do: 'hats', length: c.beats - 1 }],
   stage({ L, type }, p, c) {
     const starts = on(p, c).map(b => b * c.B), items = p.items.map((x, i) => { const color = x.color ? hex(x.color) : c.accents[i % 5]; return { ...x, color, glass: [color, deeper(color)] } }), pos = L.wide ? [-4.15, 0, 0] : [0, L.hy * 0.375, 0], scale = 1.62 * (L.wide ? 1 : Math.max(L.k, 0.7))

@@ -202,6 +202,7 @@ export async function studio(flags) {
   let started
   try { started = await startStudio({ isPublic, port, data, draft, password: process.env.LIQUID_PASSWORD }) } catch (e) {
     if (e.code === 'EADDRINUSE') throw new UserError(`Port ${port} is taken. Choose another with --port.`)
+    if (['EACCES', 'EROFS', 'EPERM'].includes(e.code) && e.path) throw new UserError(`The studio may not write to ${data}, where films are kept. In a container, give that folder to the user "node" (uid 1000), or use a named volume.`)
     throw e
   }
   const at = started.server.address().port

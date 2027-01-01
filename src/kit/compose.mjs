@@ -12,16 +12,17 @@ const FALLBACK_LOGO = { fill: disc(12, 12, 9.6) + 'M12 5.4 C14.6 9 16.4 11 16.4 
 
 /**
  * filmFrom(film, { asset }) -> a film for createRuntime(). asset(id) gives the address of a stored picture.
+ * bitmaps keeps the pictures that are already loaded, for an editor that makes the film again and again.
  * `script` on the result is the timeline that the sound reads too.
  */
-export function filmFrom(doc, { asset = id => id, fonts } = {}) {
+export function filmFrom(doc, { asset = id => id, fonts, bitmaps = new Map() } = {}) {
   const script = timeline(doc), { shots, duration } = script
   const accents = doc.colors.accents.map(hex), ground = linear(hex(doc.colors.background)), type = typeOn(hex(doc.colors.background))
   const symbols = { Drop: ICONS.Drop, Logo: doc.logo || FALLBACK_LOGO }, uses = { pill: false, symbol: false, phone: false }, pictures = new Map()
   for (const shot of shots) {
     for (const name of shot.kind.icons?.(shot.props) || []) symbols[name] ??= ICONS[name] || doc.icons[name]
     for (const part of shot.kind.uses) uses[part] = true
-    for (const field of shot.kind.fields) if (field.kind === 'image' && shot.props[field.key]) pictures.set(shot.props[field.key], null)
+    for (const field of shot.kind.fields) if (field.kind === 'image' && shot.props[field.key]) pictures.set(shot.props[field.key], bitmaps.get(shot.props[field.key]))
   }
 
   /** What a shot knows about the film and about its neighbours. */
@@ -90,7 +91,7 @@ export function filmFrom(doc, { asset = id => id, fonts } = {}) {
     await loadFont(doc.font, fonts)
     await Promise.all([...pictures].map(async ([id, have]) => {
       if (have) return
-      try { const answer = await fetch(asset(id)); if (answer.ok) pictures.set(id, await createImageBitmap(await answer.blob())) } catch { /* the shot draws a stand-in */ }
+      try { const answer = await fetch(asset(id)); if (answer.ok) { const bitmap = await createImageBitmap(await answer.blob()); pictures.set(id, bitmap); bitmaps.set(id, bitmap) } } catch { /* the shot draws a stand-in */ }
     }))
   }
   return { ...defineFilm({ fps: script.fps, duration, symbols, uses, maxDrops: MAX_DROPS, setup, samples: (t, n) => { const s = shots.findLast(s => s.start <= t + 1e-6) ?? shots[0]; return n * (s.kind.noisy?.(t - s.start, s) ? 2 : 1) } }), prepare, script }

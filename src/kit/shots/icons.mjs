@@ -12,6 +12,7 @@ export default {
     { key: 'pace', kind: 'choice', label: 'New icon every', options: [['0.5', 'Half beat'], ['1', 'Beat'], ['2', 'Two beats']], default: '0.5' },
   ],
   lead: (p, accents) => glassOn(p.items[0].color ? hex(p.items[0].color) : accents[1])[0],
+  best: (p, c) => (Math.floor((p.items.length - 1) / 2) + 0.8) * pace(p, c),
   cues(p, c) {
     const step = pace(p, c)
     return [{ at: 0, do: 'hit', gain: 0.8 }, { at: 0, do: 'groove', length: c.beats - 1, style: 'full' }, { at: 0, do: 'pad', length: c.beats, gain: 0.7, bright: true }, ...p.items.map((_, i) => ({ at: i * step, do: 'stab', step: i, pan: i % 2 ? -0.4 : 0.4 }))]

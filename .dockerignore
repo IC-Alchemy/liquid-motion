@@ -4,6 +4,6 @@
 **/out
 **/score.json
 **/__pycache__
-Dockerfile
+Dockerfile*
 README.md
 test

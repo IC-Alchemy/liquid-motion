@@ -14,6 +14,7 @@ export default {
     { key: 'color', kind: 'color', label: 'Drop', default: '' },
   ],
   lead: (p, accents) => (p.color ? hex(p.color) : accents[0]),
+  best: (p, c) => (Math.floor((linesOf(p).length - 1) / 2) + 0.8) * pace(p, c),
   cues(p, c) {
     const step = pace(p, c)
     return [{ at: 0, do: 'groove', length: c.beats - 1, style: 'half' }, { at: 0, do: 'pad', length: c.beats, gain: 0.8 }, ...linesOf(p).flatMap((_, i) => [{ at: i * step, do: 'land', gain: 0.6, step: i }, { at: i * step, do: 'pluck', step: i * 2, gain: 0.3 }])]

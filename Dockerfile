@@ -1,29 +1,18 @@
-# Serves the live preview of one film. Each visitor's own GPU draws it, so the server needs none.
-# Choose the film with the build argument FILM: a folder in this repository.
-ARG FILM=examples/swarmory
-
-# The sound is not in git, so it is made here.
-FROM python:3.13-slim AS sound
-ARG FILM
-WORKDIR /app
-COPY audio/requirements.txt audio/
-RUN pip install --no-cache-dir -r audio/requirements.txt
-COPY --from=node:22-slim /usr/local/bin/node /usr/local/bin/node
-COPY . .
-RUN mkdir -p "$FILM/out" && if [ -f "$FILM/music.py" ]; then node bin/liquid.mjs audio --project "$FILM"; fi
-
+# Serves Liquid Studio, where you build films in the browser. Your own GPU draws them, so the server needs none.
+# Films and pictures are kept in /data: put a volume there, or they are lost when the container is replaced.
 FROM node:22-alpine
-ARG FILM
-ENV NODE_ENV=production FILM=$FILM PORT=3000
+ENV NODE_ENV=production PORT=3000 LIQUID_DATA=/data
 WORKDIR /app
-COPY package.json ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY bin bin
 COPY cli cli
-COPY page page
 COPY src src
+COPY studio studio
 COPY fonts fonts
-COPY --from=sound --chown=node:node /app/$FILM $FILM
+RUN mkdir /data && chown node:node /data
 USER node
+VOLUME /data
 EXPOSE 3000
-HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 CMD wget -qO /dev/null "http://127.0.0.1:$PORT/info" || exit 1
-CMD ["sh", "-c", "exec node bin/liquid.mjs serve --project \"$FILM\""]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=5s --retries=3 CMD wget -qO /dev/null "http://127.0.0.1:$PORT/healthz" || exit 1
+CMD ["node", "bin/liquid.mjs", "studio", "--public"]
