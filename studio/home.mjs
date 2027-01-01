@@ -49,7 +49,7 @@ export function openHome(root, { session, stills, open, signOut }) {
   }
 
   function brief() {
-    if (!session.ai) return h('p.noai', 'Set ANTHROPIC_API_KEY where the studio runs, and you can describe a film here and get a first version to edit.')
+    if (!session.ai) return h('p.noai', 'Set OPENROUTER_API_KEY or ANTHROPIC_API_KEY where the studio runs, and you can describe a film here and get a first version to edit.')
     const area = h('textarea', { id: 'brief', rows: '3', maxlength: '4000', placeholder: IDEAS[new Date().getDate() % IDEAS.length], oninput: () => { go.disabled = !area.value.trim() } }), note = h('p.note', { role: 'status' }), go = h('button.main', { type: 'submit', disabled: true }, 'Write the film'), stop = h('button.quiet', { type: 'button', hidden: true, onclick: () => job?.abort() }, 'Stop')
     let job = null
     return h('form.brief', { onsubmit: async e => {

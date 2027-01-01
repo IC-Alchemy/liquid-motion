@@ -306,7 +306,7 @@ test('drafting: one at a time, errors passed on or hidden, and stopped when the 
 
 test('liquid studio --public listens at PORT and asks for LIQUID_PASSWORD', { timeout: 20_000 }, async t => {
   const data = tempDir(t), port = await freePort()
-  const child = spawn(process.execPath, [path.join(FRAMEWORK, 'bin/liquid.mjs'), 'studio', '--public'], { env: { ...process.env, PORT: String(port), LIQUID_DATA: data, LIQUID_PASSWORD: '', ANTHROPIC_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, [path.join(FRAMEWORK, 'bin/liquid.mjs'), 'studio', '--public'], { env: { ...process.env, PORT: String(port), LIQUID_DATA: data, LIQUID_PASSWORD: '', ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: '' }, stdio: ['ignore', 'pipe', 'pipe'] })
   t.after(() => child.kill('SIGKILL'))
   let said = ''
   await new Promise((done, fail) => { for (const s of [child.stdout, child.stderr]) s.on('data', d => { said += d; if (said.includes('LIQUID_PASSWORD')) done() }); child.on('exit', () => fail(new Error(`It stopped: ${said}`))) })

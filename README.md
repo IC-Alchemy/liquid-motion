@@ -21,7 +21,7 @@ You need Node.js 22 or later, and a browser with WebGL2 and a graphics card. Fil
 - **Music.** It is composed again whenever the shots change, in one of four moods.
 - **Getting the video.** Your browser draws and encodes it, so nothing is uploaded, and the tab has to stay open. Use Chrome or Edge on Windows or a Mac: a browser without an AAC encoder (Chrome on Linux, for one) makes Opus sound, which QuickTime does not play. The page tells you when that happens.
 - **Getting the code.** The zip is a liquid-motion project: `liquid dev` and `liquid render` work on it, and you can rewrite any part by hand.
-- **First drafts by AI.** Set `ANTHROPIC_API_KEY` where the studio runs, and the first page takes a description and returns a complete film to edit. Each draft is one paid request to the Claude API. It sends only the description you typed.
+- **First drafts by AI.** Set `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY` where the studio runs, and the first page takes a description and returns a complete film to edit. Each draft is a paid request, and the description is all it sends of yours. With OpenRouter, `OPENROUTER_MODEL` chooses the model by its ID there, and `anthropic/claude-opus-5.6` is used without it. If both keys are set, OpenRouter is used.
 
 ### Put the studio online with Coolify
 
@@ -29,7 +29,7 @@ You need Node.js 22 or later, and a browser with WebGL2 and a graphics card. Fil
 2. Set **Ports Exposes** to `3000`.
 3. Under **Persistent Storage**, add a volume mounted at `/data`. Without it, every deploy deletes the films.
 4. Add the variable `LIQUID_PASSWORD`. Without it the studio makes a password and prints it in the log.
-5. To have films drafted by AI, add `ANTHROPIC_API_KEY`.
+5. To have films drafted by AI, add `OPENROUTER_API_KEY` or `ANTHROPIC_API_KEY`.
 6. Turn the dashboard **Healthcheck** off to use the one in the `Dockerfile`, or point it at `/healthz`.
 7. Add your domain **with https** and deploy. Browsers only encode video on https pages (and on localhost).
 
@@ -164,7 +164,7 @@ examples/       the Swarmory film
 test/           npm test, and npm run test:audio
 ```
 
-Settings by environment variable: `LIQUID_DATA`, `LIQUID_PASSWORD` and `ANTHROPIC_API_KEY` for the studio, `LIQUID_CHROME` (browser program), `LIQUID_PYTHON`, `LIQUID_ANGLE` (graphics backend), `LUFS` (loudness, −14 by default).
+Settings by environment variable: `LIQUID_DATA`, `LIQUID_PASSWORD`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` and `ANTHROPIC_API_KEY` for the studio, `LIQUID_CHROME` (browser program), `LIQUID_PYTHON`, `LIQUID_ANGLE` (graphics backend), `LUFS` (loudness, −14 by default).
 
 Developed on Windows with an AMD Radeon 680M. macOS and Linux are supported in the code but have not been tried.
 

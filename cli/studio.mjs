@@ -119,7 +119,7 @@ export async function startStudio({ isPublic = false, port = isPublic ? 3000 : 4
     '/api/assets': { async POST(request) { return { id: await store.saveAsset(typeOf(request), await readBody(request, PICTURE_LIMIT)) } } },
     '/api/draft': {
       async POST(request, response) {
-        if (!draft) throw new HttpError(501, 'Drafting is off. Set ANTHROPIC_API_KEY where the studio runs to turn it on.')
+        if (!draft) throw new HttpError(501, 'Drafting is off. Set OPENROUTER_API_KEY or ANTHROPIC_API_KEY where the studio runs to turn it on.')
         const { brief } = await readJson(request)
         if (typeof brief !== 'string' || !brief.trim() || brief.length > BRIEF_LIMIT) throw new HttpError(400, `Describe the film in 1 to ${BRIEF_LIMIT} characters.`)
         if (drafting) throw new HttpError(429, 'A film is being drafted already. Try again when it is done.')
@@ -192,13 +192,19 @@ export async function startStudio({ isPublic = false, port = isPublic ? 3000 : 4
   return { server, url: `http://127.0.0.1:${server.address().port}`, close, generated }
 }
 
+/** Who drafts films, by the keys that are set. Loaded only when asked for, so the studio starts without the AI's package. */
+export function drafterFor(env) {
+  const router = env.OPENROUTER_API_KEY?.trim(), model = env.OPENROUTER_MODEL?.trim() || undefined
+  if (router) return Object.assign(async (brief, options) => (await import('./openrouter.mjs')).draftWithOpenRouter(brief, { ...options, key: router, model }), { via: 'OpenRouter' })
+  if (env.ANTHROPIC_API_KEY?.trim()) return Object.assign(async (brief, options) => (await import('./draft.mjs')).draft(brief, options), { via: 'Claude API' })
+}
+
 /** liquid studio */
 export async function studio(flags) {
   const isPublic = !!flags.public, port = Number(flags.port || (isPublic && process.env.PORT) || (isPublic ? 3000 : 4400))
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UserError('The port has to be a number from 0 to 65535.')
   const data = path.resolve(flags.data || defaultData())
-  // loaded only when asked for, so the studio starts without the AI's package
-  const draft = process.env.ANTHROPIC_API_KEY ? async (brief, options) => (await import('./draft.mjs')).draft(brief, options) : undefined
+  const draft = drafterFor(process.env)
   let started
   try { started = await startStudio({ isPublic, port, data, draft, password: process.env.LIQUID_PASSWORD }) } catch (e) {
     if (e.code === 'EADDRINUSE') throw new UserError(`Port ${port} is taken. Choose another with --port.`)
@@ -207,5 +213,6 @@ export async function studio(flags) {
   }
   const at = started.server.address().port
   console.log(isPublic ? `Liquid Studio is open to the network on port ${at}. Films are kept in ${data}.` : `Liquid Studio: ${started.url}  (films are kept in ${data}; Ctrl+C stops it)`)
+  if (draft) console.log(`Films can be drafted from a description, through ${draft.via === 'OpenRouter' ? 'OpenRouter' : 'the Claude API'}.`)
   if (started.generated) console.log(`The password is ${started.generated}\nTo choose your own, set LIQUID_PASSWORD and start it again.`)
 }
