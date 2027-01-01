@@ -1,0 +1,5 @@
+node_modules/
+out/
+score.json
+__pycache__/
+.venv/

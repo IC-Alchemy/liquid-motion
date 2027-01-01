@@ -1,0 +1,25 @@
+// What the phone shows: the app's swarm canvas taking in the drops, then the mini app they made.
+import { clamp, mix, seg, E, spring, ring, TAU } from 'liquid-motion'
+export function paintPhone(x, W, H, t, { drawIcon, AGENTS, ABSORB, T, land }) {
+  x.fillStyle = '#050608'; x.fillRect(0, 0, W, H); x.textBaseline = 'middle'
+  // swarm screen
+  x.fillStyle = '#0B0D12'; x.beginPath(); x.roundRect(30, 250, W - 60, H - 420, 40); x.fill(); x.strokeStyle = '#1F2430'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#1C212C'; for (let a = 80; a < W - 50; a += 54) for (let b = 300; b < H - 190; b += 54) { x.beginPath(); x.arc(a, b, 2.4, 0, TAU); x.fill() }
+  x.fillStyle = '#161A24'; x.beginPath(); x.roundRect(110, 134, 372, 84, 42); x.fill(); x.fillStyle = '#65DBFF'; x.beginPath(); x.arc(150, 176, 12, 0, TAU); x.fill(); x.fillStyle = '#F2F4F8'; x.font = '500 38px Roboto'; x.textAlign = 'left'; x.fillText('$1.12 / $2.00', 180, 178)
+  x.fillStyle = '#F2F4F8'; x.lineWidth = 7; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#F2F4F8'; x.beginPath(); x.moveTo(72, 158); x.lineTo(52, 176); x.lineTo(72, 194); x.moveTo(54, 176); x.lineTo(88, 176); x.stroke()
+  // each drop spreads where it lands
+  ABSORB.forEach(({ who, t: at }) => { const u = t - at; if (u < 0) return; const [a, b] = land(who), X = a * W, Y = b * H, R = who ? 190 * spring(u, 1.4, 5) + 520 * E.in2(seg(t, 29.7, 30.05)) : 1700 * E.out2(clamp(u / .42)); x.fillStyle = who ? AGENTS[who].color : '#B48CFF'; x.beginPath(); for (let i = 0; i <= 60; i++) { const g = i / 60 * TAU, r = R * (1 + .10 * ring(u, 2.4, 3) * Math.cos(g * 3 + who) + .03 * Math.sin(g * 5 + t * 6)); x[i ? 'lineTo' : 'moveTo'](X + Math.cos(g) * r, Y + Math.sin(g) * r) } x.fill(); if (who) { x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 6; x.beginPath(); x.arc(X, Y, R * (1 + E.out3(clamp(u / .8)) * .9), 0, TAU); x.globalAlpha = 1 - clamp(u / .8); x.stroke(); x.globalAlpha = 1 } })
+  // the result: a pour-over timer, opening out of the last drop
+  const o = t - T.open - .12; if (o < 0) return
+  const [la, lb] = land(0); x.save(); x.beginPath(); x.arc(la * W, lb * H, 1500 * E.out3(clamp(o / .55)), 0, TAU); x.clip(); x.fillStyle = '#17110D'; x.fillRect(0, 0, W, H)
+  const g = x.createRadialGradient(W / 2, 760, 60, W / 2, 760, 900); g.addColorStop(0, '#3A2618'); g.addColorStop(1, '#17110D'); x.fillStyle = g; x.fillRect(0, 0, W, H)
+  const clock = 43.2 + (t - T.open), up = (d, f = 1.8) => spring(o - d, f, 7), step = clock >= 45, st = clock - 45
+  x.textAlign = 'left'; x.fillStyle = '#F6E9DA'; x.globalAlpha = clamp(up(.1)); x.font = '700 58px Rubik'; x.fillText('Pour-over', 64, 196 + 40 * (1 - up(.1))); x.font = '400 36px Roboto'; x.fillStyle = '#C9A98A'; x.fillText('18 g coffee · 300 g water', 64, 258 + 40 * (1 - up(.14))); x.globalAlpha = 1
+  const cx = W / 2, cy = 800, R = 292 * clamp(up(.08), 0, 1.2); x.lineWidth = 34; x.lineCap = 'round'; x.strokeStyle = '#3B2A1E'; x.beginPath(); x.arc(cx, cy, Math.max(R, 1), 0, TAU); x.stroke()
+  const k = clock / 180; x.strokeStyle = '#FFC94D'; x.beginPath(); x.arc(cx, cy, Math.max(R, 1), -Math.PI / 2, -Math.PI / 2 + TAU * k * clamp(up(.2, 1.2), 0, 1.1)); x.stroke()
+  for (const s of [45, 90, 135]) { const a = -Math.PI / 2 + TAU * s / 180; x.fillStyle = clock >= s ? '#17110D' : '#8A6B52'; x.beginPath(); x.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 8, 0, TAU); x.fill() }
+  x.save(); x.beginPath(); x.arc(cx, cy, Math.max(R - 40, 1), 0, TAU); x.clip(); const lvl = mix(cy + 300, cy + 118 - 6 * Math.max(st, 0), clamp(up(.15, 1.3), 0, 1.15)); for (const [c, ph, dy] of [['#6B4225', 0, -16], ['#8C5830', 1.8, 0]]) { x.fillStyle = c; x.beginPath(); x.moveTo(cx - 320, cy + 330); for (let a = -320; a <= 320; a += 12) x.lineTo(cx + a, lvl + dy + 13 * Math.sin(a * .017 + t * 3.4 + ph)); x.lineTo(cx + 320, cy + 330); x.fill() } x.restore()
+  x.textAlign = 'center'; x.globalAlpha = clamp(up(.2)); x.fillStyle = '#FFF6EA'; x.font = '700 176px Rubik'; x.fillText(`0:${String(Math.floor(clock)).padStart(2, '0')}`, cx, cy - 26)
+  x.font = '500 42px Roboto'; x.fillStyle = '#F0D3B0'; x.fillText('of 3:00', cx, cy + 88)
+  const flip = step ? E.out3(clamp(st / .3)) : 0, card = up(.26); x.globalAlpha = clamp(card); x.translate(0, 60 * (1 - card)); x.fillStyle = step ? '#FFC94D' : '#2A1D14'; x.beginPath(); x.roundRect(56, 1220, W - 112, 210, 48); x.fill(); x.textAlign = 'left'; x.fillStyle = step ? '#17110D' : '#F6E9DA'; x.font = '700 58px Rubik'; x.globalAlpha = clamp(card) * (step ? flip : 1); x.fillText(step ? 'Pour to 150 g' : 'Let it bloom', 108, 1294 + 18 * (step ? 1 - flip : 0)); x.font = '400 38px Roboto'; x.fillStyle = step ? '#4A3510' : '#C9A98A'; x.fillText(step ? 'Step 2 of 4 · slow circles' : 'Step 1 of 4 · 60 g in', 108, 1364)
+  x.globalAlpha = clamp(card); x.fillStyle = '#F6E9DA'; x.beginPath(); x.roundRect(W / 2 - 190, 1520, 380, 128, 64); x.fill(); x.fillStyle = '#17110D'; x.textAlign = 'center'; x.font = '500 46px Roboto'; x.fillText('Pause', W / 2 + 26, 1586); drawIcon(x, 'Drop', W / 2 - 78, 1585, 40, '#C7772F'); x.restore()
+}
