@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { FORMATS } from '../src/kit/formats.mjs'
 
 export const FRAMEWORK = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-/** Sizes with the short side at 1080. --res scales them. */
-export const FORMATS = { wide: [1920, 1080], vertical: [1080, 1920], square: [1080, 1080], feed: [1080, 1350] }
+export { FORMATS }
 
 export class UserError extends Error {}
 

@@ -5,7 +5,7 @@
   "description": "Make motion graphics films in code: ray-marched liquid glass, kinetic type and synthesised sound on one timeline.",
   "type": "module",
   "bin": { "liquid": "bin/liquid.mjs" },
-  "exports": { ".": "./src/index.mjs" },
+  "exports": { ".": "./src/index.mjs", "./kit": "./src/kit/index.mjs" },
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node bin/liquid.mjs serve --project examples/swarmory",

@@ -5,7 +5,7 @@ import path from 'node:path'
 import { pipeline } from 'node:stream'
 import { FRAMEWORK } from './project.mjs'
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wav': 'audio/wav' }
+export const TYPES = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.wav': 'audio/wav' }
 
 /** The file a URL path names, or null when it is hidden or outside the two folders the page may read. */
 export function locate(urlPath, projectRoot) {
@@ -28,7 +28,7 @@ export const readBody = request => new Promise((done, fail) => {
 })
 
 /** Unlike pipe(), this closes the file when the visitor leaves halfway, which seeking in the sound does all the time. */
-const send = (file, response, part) => pipeline(fs.createReadStream(file, part), response, () => {})
+export const send = (file, response, part) => pipeline(fs.createReadStream(file, part), response, () => {})
 
 /** handlers: { '/path': async (request, url, response) => object, or undefined when it answered by itself } */
 export function serve(projectRoot, handlers, port = 0, host = '127.0.0.1') {

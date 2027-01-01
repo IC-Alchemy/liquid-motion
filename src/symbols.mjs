@@ -22,7 +22,11 @@ export const SYMBOLS = {
   Phone: { fill: 'M6 5 Q6 1.5 9.5 1.5 H14.5 Q18 1.5 18 5 V19 Q18 22.5 14.5 22.5 H9.5 Q6 22.5 6 19 Z M10.3 18.2 H13.7 V20 H10.3 Z' },
 }
 
-/** Draw a symbol flat on a canvas, centred on x, y and s pixels wide. */
+/**
+ * Draw a symbol flat on a canvas, centred on x, y and s pixels wide.
+ * A symbol can also be a whole drawing: { paths: [{ d, m, fill, stroke, width, rule, cut }], box }. m is a 2D matrix and
+ * cut takes the shape away from what is under it.
+ */
 export function drawSymbol(ctx, symbol, x, y, s, color) {
   const [bx, by, size] = symbol.box || [0, 0, 24]
   ctx.save()
@@ -30,6 +34,15 @@ export function drawSymbol(ctx, symbol, x, y, s, color) {
   ctx.scale(s / size, s / size)
   ctx.translate(-bx, -by)
   ctx.fillStyle = ctx.strokeStyle = color
+  for (const { d, m, fill, stroke, width = 1, rule = 'nonzero', cut } of symbol.paths || []) {
+    ctx.save()
+    if (m) ctx.transform(...m)
+    if (cut) ctx.globalCompositeOperation = 'destination-out'
+    const path = new Path2D(d)
+    if (fill) ctx.fill(path, rule)
+    if (stroke) { ctx.lineWidth = width; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(path) }
+    ctx.restore()
+  }
   if (symbol.fill) ctx.fill(new Path2D(symbol.fill), 'evenodd')
   if (symbol.stroke) {
     ctx.lineWidth = symbol.strokeWidth || (1.65 * size) / 24
@@ -80,12 +93,16 @@ function smooth(d, n) {
   return out
 }
 
+const known = new Map() // fields are slow to make, and an editor asks for the same ones again and again
+
 /** Signed distance fields for a set of symbols, one layer each. A field covers 32 grid units, and 24 units are 2.4 in the scene. */
 export function symbolFields(symbols, n = 512) {
   const names = Object.keys(symbols), data = new Float32Array(n * n * Math.max(names.length, 1))
   const big = new OffscreenCanvas(n * 2, n * 2), bx = big.getContext('2d', { willReadFrequently: true })
   const small = new OffscreenCanvas(n, n), sx = small.getContext('2d', { willReadFrequently: true })
   names.forEach((name, layer) => {
+    const key = n + JSON.stringify(symbols[name])
+    if (known.has(key)) return data.set(known.get(key), layer * n * n)
     bx.clearRect(0, 0, n * 2, n * 2)
     drawSymbol(bx, symbols[name], n, n, (n * 2 * 24) / 32, '#fff')
     sx.clearRect(0, 0, n, n)
@@ -101,7 +118,9 @@ export function symbolFields(symbols, n = 512) {
     distance2d(out, n)
     distance2d(inn, n)
     for (let i = 0; i < n * n; i++) d[i] = ((Math.sqrt(out[i]) - Math.sqrt(inn[i])) * 3.2) / n
-    data.set(smooth(d, n), layer * n * n)
+    if (known.size > 60) known.clear()
+    known.set(key, smooth(d, n))
+    data.set(known.get(key), layer * n * n)
   })
   return { data, n, layers: Math.max(names.length, 1) }
 }

@@ -20,6 +20,7 @@ try {
   const { default: film } = await import('/project/film.mjs')
   if (!film?.setup) throw new Error('film.mjs has no default export. End it with: export default defineFilm({ … })')
   await loadFonts(film.fonts)
+  await film.prepare?.()
   await (render ? work : live)(film)
 } catch (e) { fail(e) }
 
