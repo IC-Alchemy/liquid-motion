@@ -50,7 +50,7 @@ export function openHome(root, { session, stills, open, signOut }) {
 
   function brief() {
     if (!session.ai) return h('p.noai', 'Set ANTHROPIC_API_KEY where the studio runs, and you can describe a film here and get a first version to edit.')
-    const area = h('textarea', { rows: '3', maxlength: '4000', placeholder: IDEAS[new Date().getDate() % IDEAS.length], 'aria-label': 'What the film is about', oninput: () => { go.disabled = !area.value.trim() } }), note = h('p.note', { role: 'status' }), go = h('button.main', { type: 'submit', disabled: true }, 'Write the film'), stop = h('button.quiet', { type: 'button', hidden: true, onclick: () => job?.abort() }, 'Stop')
+    const area = h('textarea', { id: 'brief', rows: '3', maxlength: '4000', placeholder: IDEAS[new Date().getDate() % IDEAS.length], oninput: () => { go.disabled = !area.value.trim() } }), note = h('p.note', { role: 'status' }), go = h('button.main', { type: 'submit', disabled: true }, 'Write the film'), stop = h('button.quiet', { type: 'button', hidden: true, onclick: () => job?.abort() }, 'Stop')
     let job = null
     return h('form.brief', { onsubmit: async e => {
       e.preventDefault()
@@ -61,7 +61,7 @@ export function openHome(root, { session, stills, open, signOut }) {
       const began = Date.now(), tick = setInterval(() => { const s = Math.round((Date.now() - began) / 1000); note.textContent = `${s < 12 ? 'Reading your description' : s < 40 ? 'Choosing the shots and writing the words' : 'Still writing. Longer films take a minute or two'} (${s} s)` }, 1000)
       note.textContent = 'Reading your description'
       try { const { film } = await api.draft(area.value.trim(), job.signal); if (gone) return; const { id } = await api.create(film); open(id) } catch (e) { note.textContent = e.name === 'AbortError' ? '' : e.message } finally { clearInterval(tick); job = null; stop.hidden = true; area.disabled = false; go.disabled = !area.value.trim() }
-    } }, area, h('div.bar', go, stop, note))
+    } }, h('label', { for: 'brief' }, 'Say what it is for, and get a first version to edit'), area, h('div.bar', go, stop, note))
   }
 
   const mine = h('section.mine', { hidden: true }), finished = h('div.tiles')

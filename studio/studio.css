@@ -209,6 +209,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--glow-2), 
 .hello { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 24px 56px; align-items: start; padding-top: 12px }
 h1 { font-size: clamp(36px, 5vw, 62px); line-height: 1.02; letter-spacing: -.035em; font-weight: 600; text-wrap: balance }
 .brief { display: grid; gap: 12px }
+.brief label { font-weight: 500 }
 .brief textarea { min-height: 124px; padding: 16px 18px; border-radius: 20px; font-size: 17px; resize: vertical; overflow: auto }
 .noai { color: var(--soft); max-width: 46ch; align-self: end }
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px 20px; margin-top: 18px }
