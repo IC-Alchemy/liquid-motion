@@ -24,11 +24,22 @@ export async function create(dir, flags) {
   console.log(`Made ${to}\n\nNext:\n  cd "${to}"\n  liquid dev`)
 }
 
+const info = (project, flags, reloads) => async () => ({ formats: project.formats, res: number(flags.res ?? 540, 'res', 90), title: project.name, reloads })
+
+/** The preview for a web host: open to the network, at the port the host asks for, and without watching files. */
+export async function host(project, flags) {
+  writeScore(project)
+  const port = number(flags.port ?? (process.env.PORT || 3000), 'port')
+  const { server } = await serve(project.root, { '/info': info(project, flags, false) }, port, '0.0.0.0')
+  console.log(`Serving ${project.name} to the network on port ${server.address().port}`)
+  await new Promise(() => {})
+}
+
 export async function dev(project, flags) {
   writeScore(project)
   const listeners = new Set()
   const { url } = await serve(project.root, {
-    '/info': async () => ({ formats: project.formats, res: number(flags.res ?? 540, 'res', 90), title: project.name }),
+    '/info': info(project, flags, true),
     '/changes': async (request, _, response) => { response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); response.write(':\n\n'); listeners.add(response); request.on('close', () => listeners.delete(response)) },
   }, number(flags.port ?? 0, 'port'))
   let timer

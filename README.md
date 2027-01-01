@@ -23,6 +23,7 @@ Without `npm link`, use `node path/to/liquid-motion/bin/liquid.mjs` in place of 
 |---|---|
 | `liquid new <folder>` | Copies the starter film. `--example` copies the Swarmory film instead. |
 | `liquid dev` | Live preview with a scrubber. Space plays, arrow keys step a frame, Shift steps a second. |
+| `liquid serve` | The same preview for a web host: open to the network, at `--port`, `PORT` or 3000, without live reload. |
 | `liquid stills 1,2.5` | Draws single frames to `out/stills/`. |
 | `liquid sheet` | Draws the whole film on one contact sheet. Give times to choose the frames. |
 | `liquid audio` | Runs `music.py` and prints the loudness of each section. |
@@ -32,6 +33,21 @@ Without `npm link`, use `node path/to/liquid-motion/bin/liquid.mjs` in place of 
 `liquid render --mb 30` encodes to just under 30 MB. `--samples` sets smoothness against speed (8 by default). `liquid --help` lists every option.
 
 Rendering is slow on purpose: each pixel is traced several times. Expect somewhere around half a second to a second per 1080p frame on integrated graphics. An interrupted render picks up where it stopped. A change to the film or the framework starts it afresh.
+
+## Put a film online with Coolify
+
+The `Dockerfile` serves the live preview of one film, sound included. The server needs no GPU because each visitor's browser draws the film, so visitors need WebGL2 and a reasonable GPU. It does not render videos.
+
+1. Add this repository as an application and choose the **Dockerfile** build pack.
+2. Set **Ports Exposes** to `3000`.
+3. Turn the dashboard **Healthcheck** off to use the one in the `Dockerfile`, or point it at `/info`.
+4. Add your domain and deploy.
+
+It shows `examples/swarmory`. For your own film, commit its folder and add the variable `FILM`, such as `films/my-film`, available during build. Then deploy again.
+
+Visitors can download everything in the film's folder except hidden files, so keep private files out of it.
+
+To try it without Coolify: `docker build -t film . && docker run -p 3000:3000 film`
 
 ## A film is three files
 

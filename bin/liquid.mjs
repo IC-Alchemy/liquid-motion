@@ -7,6 +7,7 @@ const HELP = `liquid: make motion graphics films in code
 
   liquid new <folder>        start a film (--example copies the Swarmory film instead)
   liquid dev                 live preview in your browser (--res 540, --port)
+  liquid serve               the preview for a web host: open to the network, at --port, PORT or 3000
   liquid stills 1,2.5        draw single frames
   liquid sheet [times]       draw a contact sheet of the whole film, or of the given times (--count, --columns)
   liquid audio               make the sound: runs music.py
@@ -30,7 +31,7 @@ try {
   if (!command || values.help || command === 'help') console.log(HELP)
   else if (command === 'new') await commands.create(argument, values)
   else {
-    const run = { dev: p => commands.dev(p, values), stills: p => commands.stills(p, argument, values), sheet: p => commands.contactSheet(p, argument, values), audio: commands.audio, render: p => commands.render(p, values), build: p => commands.build(p, values), clean: commands.clean }[command]
+    const run = { dev: p => commands.dev(p, values), serve: p => commands.host(p, values), stills: p => commands.stills(p, argument, values), sheet: p => commands.contactSheet(p, argument, values), audio: commands.audio, render: p => commands.render(p, values), build: p => commands.build(p, values), clean: commands.clean }[command]
     if (!run) throw new UserError(`There is no command "${command}".\n\n${HELP}`)
     await run(await commands.loadProject(values.project || '.'))
   }

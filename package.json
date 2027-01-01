@@ -8,6 +8,7 @@
   "exports": { ".": "./src/index.mjs" },
   "engines": { "node": ">=22" },
   "scripts": {
+    "start": "node bin/liquid.mjs serve --project examples/swarmory",
     "test": "node --test test/*.test.mjs",
     "test:audio": "python -m unittest discover -s test -p \"test_*.py\""
   }
