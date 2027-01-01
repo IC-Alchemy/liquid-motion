@@ -16,6 +16,7 @@ const SHUTTER = 0.55
  *   symbols        names of the built-in icons you use, or your own definitions by name
  *   uses           { pill, symbol, phone }: set one to false when the film never shows it, for faster shaders
  *   maxDrops       most drops in any frame (default 26)
+ *   prepare()      optional and async: load fonts or pictures before the first frame
  *   samples(t, n)  samples for a frame, when some shots need more than the usual n
  */
 export const defineFilm = film => {
@@ -29,17 +30,35 @@ const resolveSymbols = list => {
 }
 
 export function createRuntime(film, canvas, W, H) {
-  const view = createView(W, H), symbols = resolveSymbols(film.symbols), names = Object.keys(symbols)
-  const uses = { pill: true, symbol: names.length > 0, phone: true, ...film.uses }
-  const renderer = createRenderer(canvas, W, H, { fields: uses.symbol ? symbolFields(symbols) : null, uses, maxDrops: film.maxDrops })
-  const layers = createLayers(view, renderer.upload)
-  const stage = {
-    ...view,
-    type: makeType({ scale: view.scale }),
-    makeType: family => makeType({ scale: view.scale, family }),
-    icon: (ctx, name, x, y, size, color) => { if (!symbols[name]) throw new Error(`The film does not list the symbol "${name}".`); drawSymbol(ctx, symbols[name], x, y, size, color) },
+  let view, layers, symbols, names, scene, paint
+  const usesOf = film => ({ pill: true, symbol: names.length > 0, phone: true, ...film.uses })
+  const useSymbols = film => { symbols = resolveSymbols(film.symbols); names = Object.keys(symbols) }
+  useSymbols(film)
+  let drawn = JSON.stringify(symbols)
+  const { maxDrops } = film, fieldsOf = film => (usesOf(film).symbol ? symbolFields(symbols) : null)
+  const renderer = createRenderer(canvas, W, H, { fields: fieldsOf(film), uses: usesOf(film), maxDrops })
+  function setUp() {
+    view = createView(W, H)
+    layers = createLayers(view, renderer.upload)
+    const stage = {
+      ...view,
+      type: makeType({ scale: view.scale }),
+      makeType: family => makeType({ scale: view.scale, family }),
+      icon: (ctx, name, x, y, size, color) => { if (!symbols[name]) throw new Error(`The film does not list the symbol "${name}".`); drawSymbol(ctx, symbols[name], x, y, size, color) },
+    }
+    ;({ scene, paint } = film.setup(stage))
   }
-  const { scene, paint } = film.setup(stage)
+  setUp()
+  /** Swap in a changed film. Only what differs is made again, so an editor can do this on every keystroke. */
+  function setFilm(next) {
+    film = next
+    useSymbols(film)
+    renderer.setUses(usesOf(film))
+    if (drawn !== JSON.stringify(symbols)) { drawn = JSON.stringify(symbols); renderer.setFields(fieldsOf(film)) }
+    setUp()
+  }
+  function resize(w, h) { W = w; H = h; renderer.resize(W, H); setUp() }
+
   const layer = v => { if (typeof v === 'number') return v; const i = names.indexOf(v); if (i < 0) throw new Error(`The film does not list the symbol "${v}".`); return i }
   function at(t) {
     const s = new Scene(t, view)
@@ -50,10 +69,10 @@ export function createRuntime(film, canvas, W, H) {
   }
   function frame(n, samples) {
     const t = n / film.fps, shot = pairShutter(at(t), at(t + SHUTTER / film.fps))
-    if (shot.prims.length > film.maxDrops) throw new Error(`${shot.prims.length} drops at ${t.toFixed(2)} s, but maxDrops is ${film.maxDrops}.`)
+    if (shot.prims.length > maxDrops) throw new Error(`${shot.prims.length} drops at ${t.toFixed(2)} s, but maxDrops is ${maxDrops}.`)
     paint?.(t, shot.A, layers)
     const used = layers.commit()
     renderer.draw(shot, { samples: Math.max(1, Math.round(film.samples(t, samples))), frame: n, type: used.type, hud: used.hud })
   }
-  return { frame, renderer, view }
+  return { frame, renderer, setFilm, resize, dispose: renderer.dispose, get view() { return view } }
 }

@@ -20,6 +20,7 @@ try {
   const { default: film } = await import('/project/film.mjs')
   if (!film?.setup) throw new Error('film.mjs has no default export. End it with: export default defineFilm({ … })')
   await loadFonts(film.fonts)
+  await film.prepare?.()
   await (render ? work : live)(film)
 } catch (e) { fail(e) }
 
@@ -52,7 +53,7 @@ async function work(film) {
 
 async function live(film) {
   document.body.className = 'live'
-  const { formats, res, title } = await (await fetch('/info')).json()
+  const { formats, res, title, reloads } = await (await fetch('/info')).json()
   document.title = title
   const last = Math.round(film.duration * film.fps) - 1, format = $('format'), seek = $('seek'), play = $('play'), quality = $('quality')
   for (const name of Object.keys(formats)) format.add(new Option(name))
@@ -85,7 +86,7 @@ async function live(film) {
     if (e.key === 'ArrowLeft') go(clock() - (e.shiftKey ? 1 : 1 / film.fps))
     if (e.key === 'ArrowRight') go(clock() + (e.shiftKey ? 1 : 1 / film.fps))
   })
-  new EventSource('/changes').onmessage = () => { location.search = new URLSearchParams({ format: format.value, t: clock().toFixed(2) }) }
+  if (reloads) new EventSource('/changes').onmessage = () => { location.search = new URLSearchParams({ format: format.value, t: clock().toFixed(2) }) }
   ;(function loop() {
     if (playing && clock() >= film.duration) { setPlaying(false); now = last / film.fps }
     const f = Math.min(Math.floor(clock() * film.fps + 1e-4), last), key = `${f} ${quality.value}`

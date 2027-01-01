@@ -25,7 +25,16 @@ export function createRenderer(canvas, W, H, { fields, uses, maxDrops }) {
     for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i--;) { const { name } = gl.getActiveUniform(p, i); at[name.replace('[0]', '')] = gl.getUniformLocation(p, name) }
     return { p, at }
   }
-  const scene = program(sceneShader(uses, maxDrops)), down = program(DOWN), up = program(UP), post = program(POST)
+  const scenes = new Map(), down = program(DOWN), up = program(UP), post = program(POST)
+  let scene
+  /** Choose what the scene shader can draw. Each combination is compiled once. */
+  function setUses(next) {
+    uses = { pill: !!next.pill, symbol: !!next.symbol, phone: !!next.phone }
+    const key = JSON.stringify(uses)
+    if (!scenes.has(key)) scenes.set(key, program(sceneShader(uses, maxDrops)))
+    scene = scenes.get(key)
+  }
+  setUses(uses)
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -45,8 +54,17 @@ export function createRenderer(canvas, W, H, { fields, uses, maxDrops }) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0)
     return { t, f, w, h }
   }
-  const sum = target(W, H), smaller = [], larger = []
-  for (let i = 0, w = W, h = H; i < LEVELS; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); smaller.push(target(w, h)); larger.push(target(w, h)) }
+  let sum, smaller = [], larger = []
+  function resize(w, h) {
+    for (const old of [sum, ...smaller, ...larger]) if (old) { gl.deleteTexture(old.t); gl.deleteFramebuffer(old.f) }
+    canvas.width = W = w
+    canvas.height = H = h
+    sum = target(W, H)
+    smaller = []
+    larger = []
+    for (let i = 0; i < LEVELS; i++) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); smaller.push(target(w, h)); larger.push(target(w, h)) }
+  }
+  resize(W, H)
 
   const textures = {}
   for (const name of ['type', 'pill', 'screen', 'hud']) {
@@ -64,12 +82,18 @@ export function createRenderer(canvas, W, H, { fields, uses, maxDrops }) {
     if (mips) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR) }
   }
   let icons = null
-  if (fields) {
+  /** The icons' distance fields, from symbolFields(). */
+  function setFields(fields) {
+    if (icons) gl.deleteTexture(icons)
+    icons = null
+    if (!fields) return
+    gl.activeTexture(gl.TEXTURE7)
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, (icons = gl.createTexture()))
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.R16F, fields.n, fields.n, fields.layers, 0, gl.RED, gl.FLOAT, fields.data)
     linearFilter(gl.TEXTURE_2D_ARRAY)
     clampEdges(gl.TEXTURE_2D_ARRAY)
   }
+  setFields(fields)
   const bind = (prog, name, unit, texture, kind = gl.TEXTURE_2D) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, texture); gl.uniform1i(prog.at[name], unit) }
 
   const packed = new Float32Array(maxDrops * 4)
@@ -128,8 +152,9 @@ export function createRenderer(canvas, W, H, { fields, uses, maxDrops }) {
   }
 
   // Reading pixels straight after drawing makes the page wait for the GPU. These buffers let the next frame start meanwhile.
-  const free = [], size = W * H * 4
+  const free = []
   function readLater() {
+    const size = W * H * 4
     const buffer = free.pop() || gl.createBuffer()
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer)
     gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_READ)
@@ -154,5 +179,5 @@ export function createRenderer(canvas, W, H, { fields, uses, maxDrops }) {
     }
   }
 
-  return { gpu, draw, upload, readLater, finish: () => gl.finish() }
+  return { gpu, draw, upload, readLater, resize, setFields, setUses, finish: () => gl.finish(), dispose: () => gl.getExtension('WEBGL_lose_context')?.loseContext() }
 }

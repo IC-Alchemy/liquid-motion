@@ -7,6 +7,8 @@ const HELP = `liquid: make motion graphics films in code
 
   liquid new <folder>        start a film (--example copies the Swarmory film instead)
   liquid dev                 live preview in your browser (--res 540, --port)
+  liquid serve               the preview for a web host: open to the network, at --port, PORT or 3000
+  liquid studio              build films in your browser (--port 4400, --data); --public for a web host, with a password
   liquid stills 1,2.5        draw single frames
   liquid sheet [times]       draw a contact sheet of the whole film, or of the given times (--count, --columns)
   liquid audio               make the sound: runs music.py
@@ -25,12 +27,13 @@ for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exi
 
 const option = type => ({ type })
 try {
-  const { values, positionals: [command, argument, ...extra] } = parseArgs({ allowPositionals: true, options: { project: option('string'), format: option('string'), res: option('string'), samples: option('string'), mb: option('string'), crf: option('string'), browsers: option('string'), count: option('string'), columns: option('string'), port: option('string'), example: option('boolean'), help: option('boolean') } })
+  const { values, positionals: [command, argument, ...extra] } = parseArgs({ allowPositionals: true, options: { project: option('string'), format: option('string'), res: option('string'), samples: option('string'), mb: option('string'), crf: option('string'), browsers: option('string'), count: option('string'), columns: option('string'), port: option('string'), data: option('string'), public: option('boolean'), example: option('boolean'), help: option('boolean') } })
   if (extra.length) throw new UserError(`Unexpected "${extra[0]}". Separate times with commas and no spaces.`)
   if (!command || values.help || command === 'help') console.log(HELP)
   else if (command === 'new') await commands.create(argument, values)
+  else if (command === 'studio') await (await import('../cli/studio.mjs')).studio(values)
   else {
-    const run = { dev: p => commands.dev(p, values), stills: p => commands.stills(p, argument, values), sheet: p => commands.contactSheet(p, argument, values), audio: commands.audio, render: p => commands.render(p, values), build: p => commands.build(p, values), clean: commands.clean }[command]
+    const run = { dev: p => commands.dev(p, values), serve: p => commands.host(p, values), stills: p => commands.stills(p, argument, values), sheet: p => commands.contactSheet(p, argument, values), audio: commands.audio, render: p => commands.render(p, values), build: p => commands.build(p, values), clean: commands.clean }[command]
     if (!run) throw new UserError(`There is no command "${command}".\n\n${HELP}`)
     await run(await commands.loadProject(values.project || '.'))
   }
