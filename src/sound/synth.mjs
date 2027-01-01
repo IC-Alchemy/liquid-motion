@@ -590,6 +590,7 @@ export class Song {
       for (let k = Math.max(0, n - length); k < n; k++) c[length - n + k] *= ramp(1, 0, n, k) ** 1.5
       for (let i = 0; i < length; i++) peak = Math.max(peak, Math.abs(c[i]))
     }
+    if (Number.isNaN(peak)) throw new Error('The sound has a value that is not a number.')
     if (!(peak > 0)) return x.map(c => c.fill(0))
     for (const c of x) for (let i = 0; i < length; i++) c[i] /= peak
     const ceiling = 10 ** (-1.6 / 20)
