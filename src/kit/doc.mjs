@@ -64,7 +64,7 @@ let count = 0
 const newId = taken => { let id; do id = 's' + (++count).toString(36) + Math.floor(Math.random() * 46656).toString(36); while (taken.has(id)); return id }
 
 /** Beats a shot needs to say everything in it. */
-export const suggestBeats = (type, props) => SHOTS[type].suggest?.(props) ?? SHOTS[type].beats.default
+export const suggestBeats = (type, props) => { const { beats, suggest } = SHOTS[type]; return Math.min(beats.max, Math.max(beats.min, suggest?.(props) ?? beats.default)) }
 
 /** A new shot with everything filled in. */
 export function makeShot(type, props = {}, beats) {

@@ -1,15 +1,16 @@
 {
   "name": "liquid-motion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Make motion graphics films in code: ray-marched liquid glass, kinetic type and synthesised sound on one timeline.",
+  "description": "Make motion graphics films in a browser or in code: ray-marched liquid glass, kinetic type and synthesised sound on one timeline.",
   "type": "module",
   "bin": { "liquid": "bin/liquid.mjs" },
   "exports": { ".": "./src/index.mjs", "./kit": "./src/kit/index.mjs" },
   "engines": { "node": ">=22" },
   "scripts": {
-    "start": "node bin/liquid.mjs serve --project examples/swarmory",
+    "start": "node bin/liquid.mjs studio",
     "test": "node --test test/*.test.mjs",
     "test:audio": "python -m unittest discover -s test -p \"test_*.py\""
-  }
+  },
+  "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
 }
