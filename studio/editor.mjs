@@ -183,10 +183,13 @@ export function openEditor(root, { id, film: first, rev, stills, leave }) {
   function show(next) {
     tab = next
     for (const [k, b] of Object.entries(tabs)) { b.setAttribute('aria-selected', String(k === tab)); b.tabIndex = k === tab ? 0 : -1 }
+    // the panel is built again, so the focus moves to the new copy of the control that had it
+    const held = panel.contains(document.activeElement) ? document.activeElement : null, nameOf = e => e.id.replace(/^f\d+$/, '') || e.getAttribute('aria-label') || e.textContent, name = held && nameOf(held)
     const top = panel.scrollTop, same = panel.dataset.for === tab + (tab === 'shot' ? selected : '')
     panel.replaceChildren(...(tab === 'shot' ? shotPanel() : filmPanel()))
     panel.dataset.for = tab + (tab === 'shot' ? selected : '')
     panel.scrollTop = same ? top : 0
+    if (held) { const again = [...panel.querySelectorAll('button,input,textarea')].find(e => e.localName === held.localName && nameOf(e) === name && (e.type !== 'radio' || e.value === held.value)); (again && !again.disabled ? again : tabs[tab]).focus({ preventScroll: true }) }
   }
   function shotPanel() {
     const shot = film.shots.find(s => s.id === selected), index = film.shots.indexOf(shot), kind = SHOTS[shot.type], { min, max } = kind.beats, sid = shot.id
@@ -245,7 +248,7 @@ export function openEditor(root, { id, film: first, rev, stills, leave }) {
     status.textContent = 'Not saved'
     let chosen = false
     const settle = fn => () => { chosen = true; conflict = false; box.close(); fn() }
-    const box = dialog('This film was changed somewhere else', h('div.ask', h('p', 'Another tab or person saved it after you opened it here. Which version should stay?'), h('div.bar', h('button.main', { type: 'button', onclick: settle(() => { rev = theirs; past.push(film); use(normalize(other), { form: true }); title.value = film.title; dirty = false; save.cancel(); status.textContent = 'Saved' }) }, 'Use the other version'), h('button.quiet', { type: 'button', onclick: settle(() => { rev = theirs; dirty = true; saveNow() }) }, 'Keep mine'))), { guard: () => chosen })
+    const box = dialog('This film was changed somewhere else', h('div.ask', h('p', 'Another tab or person saved it after you opened it here. Which version should stay?'), h('div.bar', h('button.main', { type: 'button', onclick: settle(() => { rev = theirs; past.push(film); use(normalize(other), { form: true }); title.value = film.title; dirty = false; save.cancel(); status.textContent = 'Saved' }) }, 'Use the other version'), h('button.quiet', { type: 'button', onclick: settle(() => { rev = theirs; dirty = true; saveNow() }) }, 'Keep mine'))), { guard: () => chosen, onclose: () => { if (!chosen && !gone) clash({ rev: theirs, film: other }) } }) // some browsers close it on a second Escape
   }
   const beforeLeaving = e => { if (dirty || saving) { saveNow(); e.preventDefault() } }
 
@@ -276,7 +279,9 @@ export function openEditor(root, { id, film: first, rev, stills, leave }) {
       if (saving) await saving
       if (dirty && !conflict) await saveNow()
       if (dirty && !confirm('The last changes are not saved. Leave anyway?')) return false
+      if (document.querySelector('dialog [data-making]') && !confirm('Stop making the video?')) return false
       gone = true
+      for (const open of document.querySelectorAll('dialog')) open.close()
       removeEventListener('keydown', keys)
       removeEventListener('beforeunload', beforeLeaving)
       sizes.disconnect()

@@ -15,7 +15,9 @@ export function openExport({ film, format, sound, stills }) {
   const want = { format, size: '1080', samples: '8' }, name = fileName(film.title)
   let job = null, url = null
   const body = h('div.export')
-  const box = dialog('Get the film', body, { guard: () => !job || confirm('Stop making the video?'), onclose: () => { job?.abort(); stills.pause(false); if (url) URL.revokeObjectURL(url) } })
+  const stay = e => { if (job) e.preventDefault() }
+  addEventListener('beforeunload', stay)
+  const box = dialog('Get the film', body, { guard: () => !job || confirm('Stop making the video?'), onclose: () => { removeEventListener('beforeunload', stay); job?.abort(); stills.pause(false); if (url) URL.revokeObjectURL(url) } })
 
   function start(problem) {
     const size = h('small'), say = () => { const [w, hgt] = sizeAt(want.format, +want.size); size.textContent = `${w} by ${hgt} pixels, 60 frames a second, as MP4.` }
@@ -38,12 +40,12 @@ export function openExport({ film, format, sound, stills }) {
   async function make() {
     const mine = (job = new AbortController()), bar = h('progress', { max: '1', value: '0', 'aria-label': 'Making the video' }), words = h('p', { role: 'status' }, 'Composing the music'), [width, height] = sizeAt(want.format, +want.size)
     stills.pause(true)
-    body.replaceChildren(h('div.making', bar, words, h('button.quiet', { type: 'button', onclick: () => mine.abort() }, 'Stop')))
+    body.replaceChildren(h('div.making', { 'data-making': '' }, bar, words, h('button.quiet', { type: 'button', onclick: () => mine.abort() }, 'Stop')))
     let screen = null, said = 0
     const ask = async () => { try { if (!mine.signal.aborted && !document.hidden) screen = await navigator.wakeLock?.request('screen') } catch { /* only a nicety */ } }
     ask()
     try {
-      const track = await sound.track(film), began = performance.now()
+      const track = await Promise.race([sound.track(film), new Promise((_, stop) => mine.signal.addEventListener('abort', () => stop(mine.signal.reason)))]), began = performance.now()
       mine.signal.throwIfAborted()
       words.textContent = 'Getting ready'
       const { blob, notes } = await exportVideo({ film: makeFilm(film), width, height, samples: +want.samples, sound: track, signal: mine.signal, onProgress: ({ done, total, secondsLeft }) => {

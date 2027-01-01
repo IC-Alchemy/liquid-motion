@@ -7,7 +7,7 @@ import { PALETTES } from './palettes.mjs'
 
 export const FPS = 60
 export const MOODS = ['bright', 'drive', 'deep', 'dream']
-const LIMITS = { shots: 40, text: 400, icons: 24, seconds: 180 }
+const LIMITS = { shots: 40, text: 400, icons: 24, icon: 30_000, logo: 300_000, seconds: 180 }
 
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v)
 const text = (v, max) => [...String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '')].slice(0, max).join('')
@@ -41,22 +41,28 @@ function clean(field, v, ctx) {
 }
 const cleanAll = (fields, props, ctx) => Object.fromEntries(fields.map(f => [f.key, clean(f, props[f.key], ctx)]))
 
-/** A drawing for an icon or the logo. Path data is data, so it is only checked for shape and size. */
-function cleanSymbol(v) {
+/**
+ * A drawing for an icon or the logo, or null when it cannot be used. Path data is data, so it is only checked for shape
+ * and size: `most` characters in all, which keeps a whole film well under what the server takes. It is all or nothing,
+ * because a logo with a part missing is worse than none.
+ */
+function cleanSymbol(v, most) {
   if (!isObject(v)) return null
-  const d = s => (typeof s === 'string' && s.length < 60_000 && /^[\sMmLlHhVvCcSsQqTtAaZz0-9eE.,+-]+$/.test(s) ? s : '')
+  let size = 0
+  const fine = s => { if (typeof s !== 'string' || !/^[\sMmLlHhVvCcSsQqTtAaZz0-9eE.,+-]+$/.test(s)) return false; size += s.length; return size <= most }
   const box = Array.isArray(v.box) && v.box.length === 3 && v.box.every(Number.isFinite) && v.box[2] > 0 ? v.box : [0, 0, 24]
   const out = { box }
   if (Number.isFinite(v.soften)) out.soften = number(v.soften, { min: 0, max: 12 })
   if (Array.isArray(v.paths)) {
-    out.paths = v.paths.filter(isObject).slice(0, 400).map(p => ({
-      d: d(p.d), fill: !!p.fill, stroke: !!p.stroke, width: number(p.width, { min: 0, max: 1e5, fallback: 1 }), rule: p.rule === 'evenodd' ? 'evenodd' : 'nonzero', cut: !!p.cut,
+    if (!v.paths.length || v.paths.length > 400 || !v.paths.every(p => isObject(p) && fine(p.d))) return null
+    out.paths = v.paths.map(p => ({
+      d: p.d, fill: !!p.fill, stroke: !!p.stroke, width: number(p.width, { min: 0, max: 1e5, fallback: 1 }), rule: p.rule === 'evenodd' ? 'evenodd' : 'nonzero', cut: !!p.cut,
       ...(Array.isArray(p.m) && p.m.length === 6 && p.m.every(Number.isFinite) ? { m: p.m } : {}),
-    })).filter(p => p.d)
-    return out.paths.length ? out : null
+    }))
+    return out
   }
-  if (d(v.fill)) out.fill = v.fill
-  if (d(v.stroke)) { out.stroke = v.stroke; if (v.strokeWidth) out.strokeWidth = number(v.strokeWidth, { min: 0, max: 1e5, fallback: 1 }) }
+  if (fine(v.fill)) out.fill = v.fill
+  if (fine(v.stroke)) { out.stroke = v.stroke; if (v.strokeWidth) out.strokeWidth = number(v.strokeWidth, { min: 0, max: 1e5, fallback: 1 }) }
   return out.fill || out.stroke ? out : null
 }
 
@@ -78,7 +84,7 @@ export function normalize(input) {
   const accents = (Array.isArray(colors.accents) ? colors.accents : []).filter(isColor).slice(0, 5).map(c => c.toUpperCase())
   while (accents.length < 5) accents.push(palette.accents[accents.length])
   const icons = {}
-  for (const [name, symbol] of Object.entries(isObject(v.icons) ? v.icons : {}).slice(0, LIMITS.icons)) { const s = cleanSymbol(symbol), key = text(name, 30).trim(); if (s && key && !ICONS[key] && key !== 'Logo') icons[key] = s }
+  for (const [name, symbol] of Object.entries(isObject(v.icons) ? v.icons : {}).slice(0, LIMITS.icons)) { const s = cleanSymbol(symbol, LIMITS.icon), key = text(name, 30).trim(); if (s && key && !ICONS[key] && key !== 'Logo') icons[key] = s }
   const ctx = { icons: new Set([...Object.keys(ICONS), ...Object.keys(icons)]) }
   const taken = new Set(), shots = []
   for (const shot of Array.isArray(v.shots) ? v.shots : []) {
@@ -98,7 +104,7 @@ export function normalize(input) {
     formats: formats.length ? formats : ['wide', 'vertical'],
     font: Object.hasOwn(FONTS, v.font) ? v.font : 'Rubik',
     colors: { background: isColor(colors.background) ? colors.background.toUpperCase() : palette.background, accents },
-    logo: cleanSymbol(v.logo),
+    logo: cleanSymbol(v.logo, LIMITS.logo),
     icons,
     shots: shots.length ? shots : [makeShot('logo')],
   }

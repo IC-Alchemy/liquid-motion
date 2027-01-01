@@ -148,7 +148,7 @@ input[type=range] { width: 100%; height: 26px; margin: 0 }
 .frames { position: absolute; inset: 0; display: flex }
 .frames canvas { width: 128px; height: 76px; object-fit: cover; flex: none; opacity: 0; transition: opacity .25s }
 .frames canvas.drawn { opacity: 1 }
-.clip .name { position: absolute; left: 8px; bottom: 7px; max-width: calc(100% - 16px); padding: 1px 8px; border-radius: 9px; background: color-mix(in oklab, var(--ground) 78%, transparent); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.clip .name { position: absolute; left: 8px; bottom: 7px; max-width: calc(100% - 16px); padding: 1px 8px; border-radius: 9px; background: color-mix(in oklab, var(--ink) 84%, transparent); color: #fff; font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .clip[data-on] .face { box-shadow: 0 0 0 2.5px var(--table), 0 0 0 5.5px var(--ink) }
 .clip[data-on] { z-index: 1 }
 .edge { position: absolute; right: -5px; top: 0; width: 15px; height: 100%; cursor: ew-resize; touch-action: none; z-index: 2 }

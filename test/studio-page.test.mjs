@@ -150,3 +150,56 @@ test('with a password and a key, you sign in and describe a film', { skip }, asy
   await page.waitForSelector('#password')
   assert.deepEqual(problems, [])
 })
+
+test('nothing is lost when the server goes away, a question is waved off or you go back', { skip }, async t => {
+  const { visit, problems, context, ids: [id], saved } = await open(t, { films: [SMALL] }), page = await visit(`#/film/${id}`)
+  await page.waitForSelector('.clip')
+  // the server cannot be reached, and then it can
+  await context.route('**/api/films/*', route => (route.request().method() === 'PUT' ? route.abort() : route.continue()))
+  await page.fill('.top .title', 'Written offline')
+  await page.waitForFunction(() => /Not saved/.test(document.querySelector('.status').textContent), null, { timeout: 15000 })
+  await context.unroute('**/api/films/*')
+  await page.click('.status >> text=Try again')
+  await status(page, 'Saved')
+  assert.equal((await saved(id)).title, 'Written offline')
+  // the focus stays on the button that moved the shot
+  await page.focus('.about [aria-label="Move this shot later"]')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Move this shot later')
+  await status(page, 'Saved')
+  // someone else saves it, and the question about that cannot be skipped
+  const other = await visit(`#/film/${id}`)
+  await other.waitForSelector('.clip')
+  await other.fill('.top .title', 'Theirs')
+  await status(other, 'Saved')
+  await page.fill('.top .title', 'Mine')
+  await page.waitForSelector('dialog')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Escape')
+  await page.click('dialog >> text=Keep mine', { timeout: 15000 })
+  await status(page, 'Saved')
+  assert.equal((await saved(id)).title, 'Mine')
+  // going back with a window open takes the window away too
+  await page.click('text=Get the video')
+  await page.evaluate(() => { location.hash = '#/' })
+  await page.waitForSelector('.home')
+  await page.waitForFunction(() => !document.querySelector('dialog'), null, { timeout: 5000 })
+  assert.deepEqual(problems.filter(p => !/ERR_FAILED/.test(p)), [])
+})
+
+test('logos come in as they look: hidden layers stay out, symbols keep their place, gradients and lines count', { skip }, async t => {
+  const { visit, ids: [id] } = await open(t, { films: [SMALL] }), page = await visit(`#/film/${id}`), read = text => page.evaluate(text => import('/framework/studio/svg.mjs').then(m => m.readSvg(text)).catch(e => e.message), text)
+  const svg = (inner, more = 'viewBox="0 0 100 100"') => `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ${more}>${inner}</svg>`
+  const [hidden, symbol, rich, words, photo, none] = await Promise.all([
+    svg('<g style="display:none"><rect width="100" height="100"/></g><g opacity="0"><rect width="90" height="90"/></g><circle cx="50" cy="50" r="10"/>'),
+    svg('<symbol id="s" viewBox="0 0 10 10"><rect width="10" height="10"/></symbol><use xlink:href="#s" x="20" y="30" width="50" height="50"/>'),
+    svg('<defs><linearGradient id="g"><stop stop-color="red"/></linearGradient></defs><path d="M0 0H40V40H0Z" fill="url(#g)"/><line x1="0" y1="60" x2="40" y2="60" stroke="#000" stroke-width="4"/>', ''),
+    svg('<text x="1" y="20">Acme</text>'), svg('<image href="a.png" width="9" height="9"/>'), 'not a drawing',
+  ].map(read))
+  assert.equal(hidden.paths.length, 1)
+  assert.deepEqual(hidden.box.map(Math.round), [39, 39, 22])
+  assert.deepEqual(symbol.box.map(Math.round), [18, 28, 54], 'a 10 unit symbol shown 50 wide at 20, 30')
+  assert.deepEqual(rich.paths.map(p => [p.fill, p.stroke, p.cut]), [[true, false, false], [false, true, false]])
+  assert.match(words, /outlines/)
+  assert.match(photo, /vector/)
+  assert.match(none, /not an SVG/)
+})

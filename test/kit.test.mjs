@@ -27,9 +27,12 @@ test('rubbish becomes a film instead of an error', () => {
 })
 
 test('pictures are stored names and never addresses, and drawings are only path data', () => {
-  const film = normalize({ shots: ['http://x.test/a.png', '../../secret', 'javascript:1', '0123456789abcdef0123456789abcdef.png'].map(image => ({ type: 'picture', props: { image } })), logo: { paths: [{ d: 'M0 0 L1 1 Z', fill: true }, { d: '"><script>' }] }, icons: { Mine: { fill: 'M0 0 H9 V9 Z', box: [0, 0, 9] }, Star: { fill: 'M0 0' }, Bad: { fill: 'url(x)' } } })
+  const film = normalize({ shots: ['http://x.test/a.png', '../../secret', 'javascript:1', '0123456789abcdef0123456789abcdef.png'].map(image => ({ type: 'picture', props: { image } })), logo: { paths: [{ d: 'M0 0 L1 1 Z', fill: true }] }, icons: { Mine: { fill: 'M0 0 H9 V9 Z', box: [0, 0, 9] }, Star: { fill: 'M0 0' }, Bad: { fill: 'url(x)' } } })
   assert.deepEqual(film.shots.map(s => s.props.image), ['', '', '', '0123456789abcdef0123456789abcdef.png'])
   assert.equal(film.logo.paths.length, 1)
+  const logo = (...all) => normalize({ logo: { paths: all.map(d => ({ d, fill: true })) } }).logo
+  assert.equal(logo('M0 0 L1 1 Z', '"><script>'), null, 'a logo is never kept with a part missing')
+  assert.equal(logo('M0 0 L1 1 Z', 'M' + '1 '.repeat(200_000)), null, 'nor when it is too big to save')
   assert.deepEqual(Object.keys(film.icons), ['Mine'], 'a built-in icon cannot be replaced')
 })
 

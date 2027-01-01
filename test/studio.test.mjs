@@ -224,6 +224,8 @@ test('wrong passwords are slowed down without locking out who is signed in', asy
   const locked = await guess(PASSWORD)
   assert.equal(locked.status, 429)
   assert.ok(+locked.headers['retry-after'] >= 1 && +locked.headers['retry-after'] <= 60)
+  const from = address => ask(studio, '/api/login', { method: 'POST', json: { password: PASSWORD }, headers: { 'x-forwarded-for': address } })
+  assert.equal((await from('203.0.113.9')).status, 200, 'someone else can still sign in')
   assert.equal((await ask(studio, '/api/films', { cookie })).status, 200)
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 })
   assert.equal((await guess(PASSWORD)).status, 200)

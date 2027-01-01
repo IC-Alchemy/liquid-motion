@@ -51,15 +51,23 @@ export async function readSvg(text) {
         g.setAttribute('transform', `${use.getAttribute('transform') || ''} translate(${use.x.baseVal.value} ${use.y.baseVal.value})`)
         for (const k of ['fill', 'stroke', 'class', 'style']) if (use.hasAttribute(k)) g.setAttribute(k, use.getAttribute(k))
         const copy = from.cloneNode(true)
-        if (copy.localName === 'symbol') g.append(...copy.childNodes); else g.append(copy)
+        if (copy.localName === 'symbol') {
+          // a symbol is a small drawing of its own, fitted into the place it is used
+          const inner = page.createElementNS('http://www.w3.org/2000/svg', 'svg')
+          for (const k of ['width', 'height']) inner.setAttribute(k, use.getAttribute(k) || copy.getAttribute(k) || '100%')
+          for (const k of ['viewBox', 'preserveAspectRatio']) if (copy.hasAttribute(k)) inner.setAttribute(k, copy.getAttribute(k))
+          inner.append(...copy.childNodes)
+          g.append(inner)
+        } else g.append(copy)
       }
       use.replaceWith(g)
     }
     const found = []
     const back = svg.getScreenCTM().inverse()
+    const unseen = el => { for (; el && el !== svg.parentNode; el = el.parentNode) { const s = frame.contentWindow.getComputedStyle(el); if (s.display === 'none' || +s.opacity < 0.05) return true } return false }
     for (const el of svg.querySelectorAll(SHAPES)) {
       if (el.closest('defs,clipPath,mask,pattern,marker,symbol')) continue
-      const style = frame.contentWindow.getComputedStyle(el), hidden = style.display === 'none' || style.visibility === 'hidden' || +style.opacity < 0.05
+      const style = frame.contentWindow.getComputedStyle(el), hidden = style.visibility === 'hidden' || unseen(el)
       const fill = el.localName === 'line' || +style.fillOpacity < 0.05 ? null : paint(style.fill), stroke = +style.strokeOpacity < 0.05 || !parseFloat(style.strokeWidth) ? null : paint(style.stroke), d = pathOf(el)
       if (hidden || !d || (fill === null && stroke === null)) continue
       const box = el.getBoundingClientRect(), m = back.multiply(el.getScreenCTM()), grow = stroke === null ? 0 : parseFloat(style.strokeWidth) / 2

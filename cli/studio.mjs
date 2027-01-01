@@ -92,7 +92,7 @@ export async function startStudio({ isPublic = false, port = isPublic ? 3000 : 4
       async POST(request, response) {
         const { password: given } = await readJson(request)
         if (typeof given !== 'string') throw new HttpError(400, 'Type the password.')
-        const { ok, retryAfter } = auth.login(given)
+        const { ok, retryAfter } = auth.login(given, request)
         if (retryAfter) throw new HttpError(429, 'Too many wrong tries. Wait a minute and try again.', { headers: { 'retry-after': retryAfter } })
         if (!ok) throw new HttpError(401, 'That password is not right.')
         if (auth.required) response.setHeader('set-cookie', auth.cookie(request))

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 
-const NAME = 'liquid_session', DAYS = 30, TRIES = 5, WINDOW = 60_000
+const NAME = 'liquid_session', DAYS = 30, TRIES = 5, TRIES_OF_ALL = 200, WINDOW = 60_000
 const sha = text => createHash('sha256').update(text).digest()
 
 /** What a private file holds, made the first time. */
@@ -20,6 +20,15 @@ function kept(file, make) {
 const LETTERS = 'abcdefghijkmnpqrstuvwxyz23456789' // none that look alike
 export const generatedPassword = data => kept(path.join(data, 'password'), () => Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('')).join('-'))
 
+/**
+ * Who is asking. Behind a proxy on the same machine or network that is the last address the proxy noted down: anything
+ * before it could have been made up by the visitor. A visitor who comes directly cannot choose what we see.
+ */
+function addressOf({ socket, headers }) {
+  const near = (socket.remoteAddress || '').replace(/^::ffff:/, ''), inside = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(near)
+  return (inside && headers['x-forwarded-for']?.split(',').at(-1).trim()) || near
+}
+
 /** With no password, everyone is signed in. */
 export function openAuth(data, password) {
   if (!password) return { required: false, signedIn: () => true, login: () => ({ ok: true }), cookie: () => null, clearCookie: () => null }
@@ -28,7 +37,7 @@ export function openAuth(data, password) {
   const sign = expiry => createHmac('sha256', secret).update(`${expiry}.${sha(password).toString('hex')}`).digest('base64url')
   const same = (a, b) => timingSafeEqual(sha(a), sha(b))
   const header = (request, value, age) => `${NAME}=${value}; Path=/; Max-Age=${age}; HttpOnly; SameSite=Lax${/^\s*https\b/i.test(request.headers['x-forwarded-proto'] || '') ? '; Secure' : ''}`
-  let wrong = [] // when the last wrong tries were, for everyone together
+  const wrong = new Map() // address -> when its last wrong tries were, so that a stranger's guesses do not lock the owner out
 
   return {
     required: true,
@@ -39,12 +48,13 @@ export function openAuth(data, password) {
       })
     },
     /** { ok }, or { retryAfter } in seconds when there have been too many wrong tries. */
-    login(given) {
-      const now = Date.now()
-      wrong = wrong.filter(at => now - at < WINDOW)
-      if (wrong.length >= TRIES) return { ok: false, retryAfter: Math.max(1, Math.ceil((wrong[0] + WINDOW - now) / 1000)) }
+    login(given, request) {
+      const now = Date.now(), who = addressOf(request)
+      for (const [address, tries] of wrong) { const recent = tries.filter(at => now - at < WINDOW); if (recent.length) wrong.set(address, recent); else wrong.delete(address) }
+      const mine = wrong.get(who) || [], all = [...wrong.values()].flat()
+      if (mine.length >= TRIES || all.length >= TRIES_OF_ALL) return { ok: false, retryAfter: Math.max(1, Math.ceil((Math.min(...(mine.length >= TRIES ? mine : all)) + WINDOW - now) / 1000)) }
       const ok = same(given, password)
-      if (!ok) wrong.push(now)
+      if (!ok) wrong.set(who, [...mine, now])
       return { ok }
     },
     cookie(request) {
